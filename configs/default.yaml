@@ -1,0 +1,26 @@
+# 경로의 ${VAR}는 환경변수로 치환됨 (scripts/env.sh)
+paths:
+  data_root: ${LOCAL_ROOT}/scenes        # GPU 노드 로컬 디스크
+  output_root: ${LOCAL_ROOT}/outputs     # activation 등 대용량
+  results_dir: results                   # 요약 결과 (git 커밋)
+
+scene:
+  shapes: [square, circle, triangle]
+  colors: [red, green, blue, yellow, purple, orange]
+  fixed_assignment: [red, green, blue]   # Fixed-Color Subset: red square, green circle, blue triangle
+  n_assignments: 20                      # Full pilot
+  positions: [left, middle, right]
+  image_size: [672, 224]                 # 28의 배수 (Qwen2.5-VL patch 정렬)
+  shape_size: 120
+  background: white
+  seed: 0
+
+models:
+  main: Qwen/Qwen2.5-VL-7B-Instruct
+  compare:
+    - Qwen/Qwen3-VL-8B-Instruct
+    - google/gemma-3-4b-it
+
+generation:
+  max_new_tokens: 16
+  do_sample: false

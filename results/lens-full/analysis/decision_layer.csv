@@ -1,0 +1,12 @@
+group,n,final_delta_pos_frac,decision_layer_median,q25,q75
+V,720,1.000,22,18,23
+R,720,0.003,22,19,23
+H,720,0.411,24,21,28
+H_correct,303,0.977,24,22,28
+H_wrong,417,0.000,23,21,28
+H_full,74,0.973,25,21,28
+H_none,188,0.000,23,21,28
+H_second_only,400,0.490,23,21,28
+H_second_only_arrivesecond,200,0.980,24,21,28
+H_second_only_arrivefirst,200,0.000,23,21,28
+H_first_only,58,0.483,28,23,28

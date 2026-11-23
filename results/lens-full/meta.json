@@ -1,0 +1,48 @@
+{
+  "model_path": "/local_datasets/hisbulletp/lens-220464-N60vz5/model",
+  "run_id": "qwen25-new-pilot-6cc66aa15c",
+  "eval_id": "ev-898dfc6b0f",
+  "manifest_id": "mf-61a7ca72df42",
+  "dataset_root": "/local_datasets/hisbulletp/lens-220464-N60vz5/pilot/artifacts/datasets/ds-01fb8313c79a",
+  "conditions": "O,V,H,R",
+  "limit": 0,
+  "n_items": 3600,
+  "n_unique_inputs": 2520,
+  "n_layers": 28,
+  "hidden_size": 3584,
+  "colors": [
+    "red",
+    "green",
+    "blue",
+    "yellow",
+    "purple",
+    "orange"
+  ],
+  "color_token_ids": [
+    6033,
+    19576,
+    10331,
+    47699,
+    74513,
+    41969
+  ],
+  "position_names": [
+    "last",
+    "qmark",
+    "pos_word",
+    "hyp_end",
+    "shape_a",
+    "shape_b",
+    "img_left",
+    "img_middle",
+    "img_right"
+  ],
+  "last_hidden_is_normed": true,
+  "max_final_lens_diff": 0.0,
+  "argmax_mismatch_vs_behavior": 0,
+  "versions": {
+    "torch": "2.6.0+cu118",
+    "transformers": "4.57.1"
+  },
+  "elapsed_sec": 453.1
+}

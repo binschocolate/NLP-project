@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Secrets
+.env
+*.key
+
+# Data / outputs (생성물은 /local_datasets에 저장, git에 올리지 않음)
+/data/
+/outputs/
+/activations/
+/cache/
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.npy
+*.npz
+*.h5
+*.pkl
+*.tar
+*.tar.gz
+*.zip
+
+# Logs
+logs/*
+!logs/.gitkeep
+wandb/
+
+# LaTeX build
+paper/**/*.aux
+paper/**/*.log
+paper/**/*.out
+paper/**/*.bbl
+paper/**/*.blg
+paper/**/*.synctex.gz
+paper/**/*.fdb_latexmk
+paper/**/*.fls
+
+# OS / editor
+.DS_Store
+.idea/

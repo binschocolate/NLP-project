@@ -1,0 +1,55 @@
+{
+  "n_items": 360,
+  "windows": [
+    [
+      0,
+      5
+    ],
+    [
+      3,
+      8
+    ],
+    [
+      6,
+      11
+    ],
+    [
+      9,
+      14
+    ],
+    [
+      12,
+      17
+    ],
+    [
+      15,
+      20
+    ],
+    [
+      18,
+      23
+    ],
+    [
+      21,
+      26
+    ],
+    [
+      23,
+      28
+    ],
+    [
+      0,
+      28
+    ]
+  ],
+  "per_group": 60,
+  "n_layers": 28,
+  "max_hook_baseline_diff": 0.25,
+  "argmax_mismatch_vs_behavior": 0,
+  "baseline_argmax_flip_bf16": 4,
+  "elapsed_sec": 3573.8,
+  "versions": {
+    "torch": "2.6.0+cu118",
+    "transformers": "4.57.1"
+  }
+}

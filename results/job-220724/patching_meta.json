@@ -1,0 +1,10 @@
+{
+  "n_pairs": 300,
+  "n_skipped": 0,
+  "n_layers": 28,
+  "elapsed_sec": 2736.2,
+  "versions": {
+    "torch": "2.6.0+cu118",
+    "transformers": "4.57.1"
+  }
+}

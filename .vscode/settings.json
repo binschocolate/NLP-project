@@ -1,0 +1,11 @@
+{
+  "git.autofetch": false,
+  "git.autofetchPeriod": 0,
+  "git.enableSmartCommit": false,
+  "git.suggestSmartCommit": false,
+  "git.detectSubmodules": false,
+  "files.watcherExclude": {
+    "**/logs/**": true,
+    "**/results/**": true
+  }
+}

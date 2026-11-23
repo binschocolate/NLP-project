@@ -1,0 +1,39 @@
+{
+  "model_path": "/local_datasets/hisbulletp/lens-220869-F5giBI/model",
+  "run_id": "qwen3-new-pilot-f495606c04",
+  "eval_id": "ev-b294d909b4",
+  "manifest_id": "mf-61a7ca72df42",
+  "dataset_root": "/local_datasets/hisbulletp/lens-220869-F5giBI/pilot/artifacts/datasets/ds-01fb8313c79a",
+  "conditions": "O,V,H,R",
+  "limit": 0,
+  "n_items": 3600,
+  "n_unique_inputs": 2520,
+  "n_layers": 36,
+  "hidden_size": 4096,
+  "model_class": "Qwen3VLForConditionalGeneration",
+  "colors": [
+    "red",
+    "green",
+    "blue",
+    "yellow",
+    "purple",
+    "orange"
+  ],
+  "color_token_ids": [
+    1151,
+    13250,
+    12203,
+    27869,
+    56507,
+    34164
+  ],
+  "position_names": null,
+  "hidden_def": "hs[0]=layer0 input embeddings, hs[l+1]=decoder layer l output (pre-norm); lens = lm_head(norm(h))",
+  "max_final_lens_diff": 0.125,
+  "argmax_mismatch_vs_behavior": 0,
+  "versions": {
+    "torch": "2.6.0+cu118",
+    "transformers": "4.57.1"
+  },
+  "elapsed_sec": 342.9
+}

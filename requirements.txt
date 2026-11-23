@@ -1,0 +1,11 @@
+# torch는 scripts/setup_env.sh에서 GPU 노드에서 따로 설치
+transformers>=4.57
+accelerate
+qwen-vl-utils
+pillow
+numpy
+pandas
+pyyaml
+tqdm
+scikit-learn
+matplotlib
