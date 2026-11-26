@@ -7,9 +7,18 @@
 - 셰라프 기존 실험 인수인계 요약: [`seraph_handoff_summary.md`](seraph_handoff_summary.md)
 - 현재 실험 계획(activation 캐싱 + logit lens): [`plan_logit_lens.md`](plan_logit_lens.md)
 
+## 새 세션 빠른 시작 (여기부터 읽기)
+- 연구: VLM이 가정 교환 질문("A와 B를 바꾸면 왼쪽은 무슨 색?")을 어떻게 푸는지 MI로 분석. RQ1 (A) 바뀐 장면 생성 vs (B) 질문 변환
+- 현재 결론: 7B·8B 모두 (B) — 교환 정보가 가정 문장 → 질문 토큰(7B 15–19층, 8B 16–22층) → 마지막 토큰, 답 색은 원본 이미지 src 객체에서 직접 읽음. 실패 = 질문 위치를 글자 그대로 읽는 y0 경로와의 경쟁에서 짐
+- 진행 중: RQ2 H↔R patching (아래 Log 최신 항목). 32B는 팀원 담당
+- 전체 분석 문서(그래프 포함): https://claude.ai/artifact/4iWmP38DPrDUCq9ogYyfLK
+- 서버: 셰라프 moana, 코드 `/data/hisbulletp/repos/hyposcene/scripts/mi/`, 결과 `/data/hisbulletp/results/hyposcene/job-<번호>/`. 노드·경로 규칙은 [`seraph_handoff_summary.md`](seraph_handoff_summary.md)
+- 동기화: Mac `./sync_seraph.sh push` (scripts/mi → 서버), `./sync_seraph.sh pull <작업번호>` (결과 → Mac `results/job-<번호>/`)
+- 제출은 반드시 hyposcene 루트에서: `cd /data/hisbulletp/repos/hyposcene && sbatch --exclude=moana-u1,moana-u2,moana-u3,moana-u4,moana-u8,moana-y5,moana-y6,moana-y7 scripts/mi/<파일>.sbatch ...`
+
 ---
 
-## 현재 상태 (2026-11-18 오후)
+## 현재 상태 (2026-11-26)
 
 | 단계 | 상태 | 비고 |
 |---|---|---|
@@ -19,7 +28,7 @@
 | Qwen3-VL-8B behavior pilot (Slurm 148096) | ✅ | H 변경 위치 18.9% |
 | Qwen2.5-VL-7B behavior pilot (Slurm 220358) | ✅ | H 변경 위치 42.1% — 원 작업자 42.5% 재현 |
 | Qwen2.5-VL-32B behavior | 🔄 | 팀원(황혁수)이 시도, "다 맞춘다"고 보고. 정식 프로토콜 검증 필요 |
-| NLP-project 레포 뼈대 | 🔄 | 파일 생성 완료, **첫 커밋/push 안 됨** |
+| NLP-project 레포 | ✅ | GitHub push 완료 (첫 커밋 95bc9c9, 11/23) |
 | `hyposcene` 코드를 레포로 통합 | ⬜ | 148096 압축본의 src/configs 기준 |
 | 기존 결과 오류 분석 (`analyze_run.py`) | ✅ | 11/16, Qwen3 148096 |
 | Qwen2.5-VL-7B 다운로드 / 생성 설정 수정 | ✅ | 11/16 |
@@ -34,7 +43,8 @@
 | Qwen3-VL-8B attention knockout | ✅ | 11/22, job 222883 — 7B 결론 재현: y0 경로 차단 시 none 장면 3%→77% |
 | Qwen2.5-VL-32B MI 비교 | ⬜ | 팀원과 분담 결정 필요 |
 | RQ1 causal 실험 설계 / 32B 분석 | ⬜ | 담당: 팀원 |
-| RQ2 / RQ3 분석 | ⬜ | |
+| RQ2 H↔R patching | 🔄 | 7B 223308 (y2, 1h18m), 8B 223309 (y2, 1h09m) 완료 11/23. Mac pull·분석 대기 |
+| RQ3 | ⬜ | 향후 과제로 돌리는 안 |
 | 최종 발표 (15주차, 12월) / ICLR 보고서 | ⬜ | |
 
 ## 역할 분담 (2026-11-11 결정)
@@ -55,6 +65,15 @@
 ---
 
 ## Log
+
+### 2026-11-23 (RQ2 H↔R patching 준비)
+- `scripts/mi/rq2_patching.py` + `rq2_patching.sbatch <qwen25|qwen3> <smoke|full>`
+  - H("After the imagined swap,")와 R("In the original image, before the imagined swap,")은 참조 문구만 다름. 같은 장면·연산·질문 위치(답이 바뀌는 위치) 쌍
+  - 방향 R→H, H→R 각 200쌍. 이식 위치: ref_end(참조 문구 마지막 토큰), qrest(질문 본문), post_ref(참조 문구 뒤 전체), last. 뒤쪽 토큰은 끝에서 정렬
+  - 지표 Δ = logit(y1) − logit(y0), transfer = (Δ_p − Δ_X)/(Δ_Y − Δ_X)
+  - 예측: 참조 선택이 "src vs 질문 위치 객체" 포인터로 바뀌어 RQ1과 비슷한 층(7B 15–19)에서 질문 토큰으로 이동
+- smoke 223202 y5 로컬 디스크 부족(6.5GB) 실패 → y5 제외. 223204 대기 길어 취소, full 직접 제출: 7B 223207, 8B 223208 → 둘 다 y7 로컬 디스크 부족(3.7GB)으로 실패 → y7 제외하고 재제출: 7B 223308, 8B 223309
+- 노드 상황(11/23): r1·r2·r5·y6 drained, r3·y4 down, y5 디스크 부족, 나머지는 타 사용자 장기 작업. 제외 목록 `moana-u1,moana-u2,moana-u3,moana-u4,moana-u8,moana-y5,moana-y6,moana-y7` (y7도 디스크 부족)
 
 ### 2026-11-22~23 (Qwen3-VL-8B knockout)
 - job 222883 (r4, 66분) 성공: 422문항 × 131변형, 기준선 차이 최대 1.5(허용치 4.0), 행동 답 불일치 0, bf16 동률 뒤집힘 6

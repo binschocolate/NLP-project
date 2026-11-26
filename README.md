@@ -9,6 +9,8 @@ VLM이 내부에서 이를 어떻게 계산하는지 Mechanistic Interpretabilit
 - **RQ2** Selection of the Reference Scene — 관측(원본) vs 가설 정보 선택
 - **RQ3** Effects of Hypothetical Complexity — single / sequential / swap-and-reverse
 
+**처음 보는 사람은 [`docs/HANDOFF.md`](docs/HANDOFF.md)부터.**
+
 자세한 연구 개요: [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) · 진행 로그: [`docs/progress.md`](docs/progress.md)
 
 ---
