@@ -13,7 +13,9 @@
   1. 교환 정보가 가정 문장 → 질문 토큰으로 넘어감 (7B 15–19층, 8B 16–22층)
   2. 마지막 토큰이 원본 이미지에서 src 객체 색(y1, 정답)과 질문 위치 색(y0, 오답)을 둘 다 읽고 경쟁
   3. 틀리는 이유 = y0 경로가 이김. 정답 정보는 틀린 문제에도 있음 (y0 경로를 끊으면 7B 3%→100%, 8B 3%→77% 정답)
-- **진행 중**: RQ2 (H ↔ R patching). 결과 job 223308(7B)·223309(8B) 완료, 분석 전
+- **RQ2 결론 (11/26, H ↔ R patching)**: "바뀐 장면(H) vs 원래 장면(R)" 선택도 참조 문구 → 질문 뒤쪽 토큰으로 넘어감. 완료 층 7B 15–18, 8B 19–21 = RQ1 교환 정보 이동 완료와 같거나 1–4층 빠름. 질문 본문(qrest)은 잠깐 거치는 곳이고 20층대 이후 정보는 답 형식 지시·마지막 토큰 쪽. 8B 중간 층(12–16) 역효과는 미해결
+- **RQ3** (복잡한 가정: sequential / swap-and-reverse): 미착수. 선택지 ① 향후 과제로만 ② 행동 실험만 ③ MI까지 — 최종 발표 일정 보고 결정 (8장)
+- **지금 단계**: 실험 대부분 완료 → RQ1 결론 문구 확정, 최종 발표·ICLR 보고서
 - **팀 분담**: 32B는 팀원(황혁수), 7B·8B MI는 현빈
 - **그래프 포함 전체 분석 문서**: https://claude.ai/artifact/4iWmP38DPrDUCq9ogYyfLK (권한 필요)
 
@@ -21,8 +23,10 @@
 
 1. 이 파일
 2. [`progress.md`](progress.md) 맨 위 "현재 상태" 표 → 아래 Log 최신 항목 몇 개
-3. [`seraph_handoff_summary.md`](seraph_handoff_summary.md) — 서버 경로·규칙·이전 세션 코드 수정 내역
-4. 필요할 때만: [`PROJECT_STATUS.md`](PROJECT_STATUS.md) (제안서 기준 연구 개요, 진행 표는 오래됨), [`plan_logit_lens.md`](plan_logit_lens.md) (초기 계획)
+3. [`concepts_and_figures.md`](concepts_and_figures.md) — 조건(O/V/H/R), 장면 패턴, 마지막 토큰, src, 실험별 설계와 그림 읽는 법 (실제 문항 예시)
+4. [`seraph_handoff_summary.md`](seraph_handoff_summary.md) — 서버 경로·규칙·이전 세션 코드 수정 내역
+5. AI 세션이면 [`AI_ONBOARDING.md`](AI_ONBOARDING.md) — 작업 규칙·도구·문서 동기화 방법
+6. 필요할 때만: [`PROJECT_STATUS.md`](PROJECT_STATUS.md) (제안서 기준 연구 개요, 진행 표는 오래됨), [`plan_logit_lens.md`](plan_logit_lens.md) (초기 계획)
 
 ## 3. 용어
 
@@ -42,6 +46,8 @@
 docs/
   HANDOFF.md              ← 이 파일
   progress.md             현재 상태 표 + 날짜별 실험 로그 (가장 중요)
+  concepts_and_figures.md 개념·실험 설계·그림 해설 (예시 포함)
+  AI_ONBOARDING.md        새 AI 세션용 시작 안내 + 붙여넣을 프롬프트
   seraph_handoff_summary.md  서버 경로·규칙·hyposcene 코드 수정 내역
   PROJECT_STATUS.md       제안서 기준 연구 개요
   plan_logit_lens.md      초기 실험 계획
@@ -59,7 +65,7 @@ src/, configs/            초기 뼈대. 현재 실험에는 안 씀 (src/data/g
 | Linear probing (7B) | `probe_hidden.py` | `probe_qwen25.sbatch` | 스크립트 안에서 그림 생성 |
 | Attention knockout | `attn_knockout.py` | `knockout_qwen25.sbatch`, `knockout_qwen3.sbatch <lens작업번호>` | `analyze_knockout.py` |
 | Activation patching (RQ1) | `act_patching.py` | `patching_qwen25.sbatch`, `patching_qwen3.sbatch <lens작업번호>` | (그래프는 노트북식 코드로 생성) |
-| H↔R patching (RQ2) | `rq2_patching.py` | `rq2_patching.sbatch <qwen25\|qwen3> <smoke\|full>` | 미작성 |
+| H↔R patching (RQ2) | `rq2_patching.py` | `rq2_patching.sbatch <qwen25\|qwen3> <smoke\|full>` | `analyze_rq2.py` (7B vs 8B 그림, 층 전환 표) |
 
 공통: 모든 sbatch는 `smoke`(소량) / `full` 인자. 모델은 NAS에서 `/local_datasets`로 복사 후 로드.
 
@@ -76,7 +82,7 @@ src/, configs/            초기 뼈대. 현재 실험에는 안 씀 (src/data/g
 | 220869 | 8B | logit lens | `lens.npz`, `lens_7b_vs_8b.png` |
 | 220871 | 8B | patching | `patching.csv`, `patching_7b_vs_8b.png` |
 | 222883 | 8B | knockout | `knockout_summary.csv`, `knockout_7b_vs_8b.png` |
-| 223308 / 223309 | 7B / 8B | RQ2 H↔R patching | 서버에만 있음 → pull 필요 |
+| 223308 / 223309 | 7B / 8B | RQ2 H↔R patching | `rq2_patching.csv`, `rq2_summary_7b.csv`(223308), `rq2_summary_8b.csv`·`rq2_transitions.csv`·`rq2_7b_vs_8b.png`(223309) |
 
 7B hidden state 캐시(약 5GB)는 서버 `results/hyposcene/job-220464/hidden.npy`에만 있다.
 
@@ -129,9 +135,11 @@ drained/down (11/23 기준): r1, r2, r3, r5, y4, y6. 사용 가능 24GB: r4, y1,
 
 ## 8. 남은 일
 
-- [ ] RQ2 결과(223308, 223309) pull → 분석 (예측: 참조 선택이 RQ1과 같은 층에서 질문 토큰으로 넘어감)
+- [x] RQ2 결과(223308, 223309) pull → 분석 (11/26, 분석 문서 6장)
+- [ ] RQ2 8B 중간 층 역효과 대조군 (다른 장면 R / 평균 activation 패치) — 선택
+- [ ] RQ3 범위 결정: ① 향후 과제 ② 행동 실험만(새 문항 생성 → 7B·8B pilot) ③ MI까지. ②는 서버 hyposcene 데이터셋 생성 코드를 Mac으로 가져와 연산 추가부터
+- [ ] 분석 문서 제목을 RQ1·RQ2로 변경
 - [ ] 팀원 "." 실험 세부 확인 (progress.md Open Issues)
 - [ ] RQ1 결론 문구 확정: 순수 (B) vs "가정 장면을 부분적으로 만들지만 답은 원본에서 읽는" 혼합 구조
 - [ ] 미해결: 중간 층 질문→가정 문장 차단 시 오히려 정답 증가 (7B·8B 공통)
-- [ ] RQ3는 향후 과제로 돌리는 안
 - [ ] 최종 발표(15주차) · ICLR 형식 보고서

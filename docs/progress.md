@@ -10,15 +10,16 @@
 ## 새 세션 빠른 시작 (여기부터 읽기)
 - 연구: VLM이 가정 교환 질문("A와 B를 바꾸면 왼쪽은 무슨 색?")을 어떻게 푸는지 MI로 분석. RQ1 (A) 바뀐 장면 생성 vs (B) 질문 변환
 - 현재 결론: 7B·8B 모두 (B) — 교환 정보가 가정 문장 → 질문 토큰(7B 15–19층, 8B 16–22층) → 마지막 토큰, 답 색은 원본 이미지 src 객체에서 직접 읽음. 실패 = 질문 위치를 글자 그대로 읽는 y0 경로와의 경쟁에서 짐
-- 진행 중: RQ2 H↔R patching (아래 Log 최신 항목). 32B는 팀원 담당
+- RQ2(H↔R patching, 11/26 분석): 참조 장면 선택(H/R)도 참조 문구 → 질문 뒤쪽 토큰으로 넘어감. 완료 7B 15–18층, 8B 19–21층 = RQ1 교환 정보 이동 완료 층과 같거나 조금 앞섬, 시작은 3–7층 빠름. 32B는 팀원 담당
 - 전체 분석 문서(그래프 포함): https://claude.ai/artifact/4iWmP38DPrDUCq9ogYyfLK
+- 개념·그림 해설(예시 포함): [`concepts_and_figures.md`](concepts_and_figures.md). 새 AI 세션은 [`AI_ONBOARDING.md`](AI_ONBOARDING.md)부터
 - 서버: 셰라프 moana, 코드 `/data/hisbulletp/repos/hyposcene/scripts/mi/`, 결과 `/data/hisbulletp/results/hyposcene/job-<번호>/`. 노드·경로 규칙은 [`seraph_handoff_summary.md`](seraph_handoff_summary.md)
 - 동기화: Mac `./sync_seraph.sh push` (scripts/mi → 서버), `./sync_seraph.sh pull <작업번호>` (결과 → Mac `results/job-<번호>/`)
 - 제출은 반드시 hyposcene 루트에서: `cd /data/hisbulletp/repos/hyposcene && sbatch --exclude=moana-u1,moana-u2,moana-u3,moana-u4,moana-u8,moana-y5,moana-y6,moana-y7 scripts/mi/<파일>.sbatch ...`
 
 ---
 
-## 현재 상태 (2026-11-26)
+## 현재 상태 (2026-12-01)
 
 | 단계 | 상태 | 비고 |
 |---|---|---|
@@ -43,8 +44,8 @@
 | Qwen3-VL-8B attention knockout | ✅ | 11/22, job 222883 — 7B 결론 재현: y0 경로 차단 시 none 장면 3%→77% |
 | Qwen2.5-VL-32B MI 비교 | ⬜ | 팀원과 분담 결정 필요 |
 | RQ1 causal 실험 설계 / 32B 분석 | ⬜ | 담당: 팀원 |
-| RQ2 H↔R patching | 🔄 | 7B 223308 (y2, 1h18m), 8B 223309 (y2, 1h09m) 완료 11/23. Mac pull·분석 대기 |
-| RQ3 | ⬜ | 향후 과제로 돌리는 안 |
+| RQ2 H↔R patching | ✅ | 7B 223308, 8B 223309. 11/26 분석 — 참조 선택은 post_ref로 7B 15–18층, 8B 19–21층에 이동 완료(RQ1과 같거나 1–4층 앞섬). 8B 중간 층 역효과 미해결 |
+| RQ3 | ⬜ | 미착수. ① 향후 과제 ② 행동 실험만 ③ MI까지 중 최종 발표 일정 보고 결정 (12/01 Log) |
 | 최종 발표 (15주차, 12월) / ICLR 보고서 | ⬜ | |
 
 ## 역할 분담 (2026-11-11 결정)
@@ -60,11 +61,44 @@
 - [ ] Gemma 실행 경로/작업번호 미확인
 - [ ] 팀원 "." patching: 가정 문장 끝 "." 토큰 하나만 바꿨는지, 가정 문장 전체를 바꿨는지 확인. "."만으로 답이 바뀌면 (A) 근거가 강해짐. 층별 효과가 어느 층에서 끊기는지(우리 hyp patching은 20층)도 비교
 - [ ] 팀원 가정1↔가정2 교체: 일부 위치만 다른 두 가정(예: 왼↔가운데 vs 왼↔오)으로 "." 값을 이식했을 때 위치별로 어느 가정을 따르는지(장면 통째 vs 위치별 표현). 이식한 층과 같은 층에서 읽으면 자명 → 뒤 층 probe 또는 질문 붙여 최종 답까지 확인
+- [ ] RQ2 8B 중간 층 역효과: R→H post_ref를 12–16층에 넣으면 H 오답 149쌍 중 43–57%가 y1로 바뀜(transfer −0.95). R 특이적인지, 아무 교란이나 y0 지름길을 약화시키는지 → 다른 장면 R / 평균 activation 패치 대조군. 7B·8B knockout의 "중간 층 qspan→hyp 차단 시 정답 증가"와 같은 층대
 - [ ] 팀원 "." probing: 가정 장면 정확도가 "원래 장면 + 교환 쌍" 기준선보다 높은지, 교환 무시(none) 장면에서도 읽히는지, probe 방향 인과 확인
 
 ---
 
 ## Log
+
+### 2026-12-01 (문서 정리 · RQ3 범위 논의)
+- 11/27–30 세션에서 설명한 내용을 [`concepts_and_figures.md`](concepts_and_figures.md)로 정리: 조건 O/V/H/R, 장면 패턴(실제 7B 문항 예시), 마지막 토큰 위치, src, logit lens·probing·knockout·patching 설계와 그림 1–3 읽는 법
+  - 장면 패턴 재계산 확인: `results/lens-full/items.jsonl`(7B)에서 (장면, 연산) 360개를 분류하면 full 37 / second_only 200 / first_only 29 / none 94로 pilot 표와 일치. 도형 위치는 같은 장면의 세 연산이 바꾸는 위치의 교집합으로 복원
+- 새 AI 세션용 [`AI_ONBOARDING.md`](AI_ONBOARDING.md) 추가 (읽는 순서, 작업 규칙, 문서 동기화, 붙여넣을 프롬프트). HANDOFF RQ2·RQ3·남은 일 갱신, README 실행 안내를 실제 구조(hyposcene + scripts/mi)에 맞춤
+- RQ3 범위: 데이터셋이 single swap뿐이라 sequential / swap-and-reverse 문항을 새로 만들어야 함. 7B 42%·8B 19%라 복잡한 가정은 MI 대조군(맞힘 vs 틀림)이 부족할 수 있음
+  - ① 향후 과제로만 (보고서 Future Work) ② 행동 실험만 (문항 생성 → 7B·8B pilot → 조건별 정답률·오답 유형) ③ MI까지 (1주+)
+  - 추천: ①, 시간 있으면 ②. swap-and-reverse는 (B) "어느 객체를 읽을지" 계산과 바로 연결됨. ②는 서버 hyposcene 데이터셋 생성 코드를 Mac으로 가져오는 것부터
+- 다음: RQ1 결론 문구 확정(순수 B vs 혼합 구조, 팀원 "." 실험 확인), 32B 프로토콜 확인, 최종 발표·ICLR 보고서
+
+### 2026-11-26 (RQ2 H↔R patching 분석)
+- 결과 pull: Mac `results/job-223308/`, `results/job-223309/` (rq2_patching.csv, rq2_meta.json)
+- 분석 `scripts/mi/analyze_rq2.py` → `results/job-223308/rq2_summary_7b.csv`, `results/job-223309/` (rq2_summary_8b.csv, rq2_transitions.csv, rq2_7b_vs_8b.png). 분석 문서(artifact 4iWmP38DPrDUCq9ogYyfLK) 6장 추가
+- 신뢰도: 두 작업 400쌍 전부 실행(skip 0, exit 0, 행 수 = 400×4×층수). |Δ_Y−Δ_X| < 1 제외(7B 10쌍, 8B 8쌍; 8B NaN 144행 = 4쌍). 기준선 R 99.5–100%, H 7B 43% / 8B 22% (pilot 42/19%와 일치). 분모 부호 98–99% 일관. 0층 ≈0, 마지막 층 post_ref·last = 1.0. 단일 seed, 방향당 200쌍
+- 층 비교 (중앙값 transfer가 0.5 / 0.9를 처음 넘는 층)
+
+| 모델 · 방향 | post_ref L50 / L90 | last L50 | RQ1 qspan L50 / L90 | RQ1 last L50 |
+|---|---|---|---|---|
+| 7B · R→H | 14 / 15 | 20 | 18 / 19 | 21 |
+| 7B · H→R | 13 / 18 | 20 | 18 / 19 | 21 |
+| 8B · R→H | 18 / 19 | 21 | 21 / 22 | 23 |
+| 8B · H→R | 14 / 21 | 23 | 21 / 22 | 23 |
+
+- 판정 (예측: 참조 선택이 RQ1과 비슷한 층에서 qrest로 이동, 20층대 이후 qrest·post_ref ≈1)
+  - 참조 문구 → 뒤쪽 토큰 이동: **지지**. post_ref 7B 11–13층·8B 12–14층부터 상승, 7B 18층·8B 21층에 1. 행동: H 정답 쌍에서 H→R post_ref 패치 시 R이 y1 답하는 비율 7B 17층 47% → 20층 100%, 8B 19층 46% → 24층 100%
+  - RQ1과 같은 층: **부분 지지**. 완료(L90)는 같거나 1–4층 빠름, 시작(L50)은 3–7층 빠름. H→R(바뀐 장면 선택)이 R→H보다 늦게 끝나 RQ1 완료 층에 더 가까움 (7B 18 vs 15, 8B 21 vs 19)
+  - 20층대 이후 qrest ≈1: **반증**. qrest는 일시적 경유지(7B 15–17층 0.47–0.65, 8B 15–19층 0.83) → 7B 21층·8B 23층부터 ≈0. 이후 선택 정보는 답 형식 지시·마지막 토큰 쪽(post_ref 1, last 0.85–0.88). RQ1 qspan=1도 마지막 토큰 포함 값이라 같은 주의 필요
+  - last 단계: RQ1과 일치 (L50 7B 20, 8B 21–23)
+  - ref_end(참조 문구 끝 ","): 7B 7–10층(H→R 최대 0.80), 8B 7–15층(H→R 최대 1.30)에 효과, 18–19층부터 0 → 참조 문구 요약 지점
+- 미해결: 8B R→H post_ref·qrest 12–16층 패치에서 transfer 음수(15층 −0.95). H 오답 149쌍 중 14–15층 43–57%가 y1로 바뀜. 7B는 거의 없음(qrest 12층 24% 최대). knockout의 중간 층 역효과와 같은 층대 → Open Issues
+- 종합: 참조 선택(H/R)과 교환 내용 모두 텍스트 쪽에서 중간 층에 질문 뒤쪽 토큰으로 모이고, 마지막 토큰이 이미지를 읽기 전(7B ~20, 8B ~21층)에 확정 → (B) 그림과 일관. 포인터 vs 색 구분은 patching만으로 불가
+- 다음: 8B 역효과 대조군(다른 장면 R / 평균 activation 패치), HANDOFF RQ2 항목 갱신, 최종 보고서용 RQ1+RQ2 통합 그림
 
 ### 2026-11-23 (RQ2 H↔R patching 준비)
 - `scripts/mi/rq2_patching.py` + `rq2_patching.sbatch <qwen25|qwen3> <smoke|full>`

@@ -10,12 +10,15 @@ VLM이 내부에서 이를 어떻게 계산하는지 Mechanistic Interpretabilit
 - **RQ3** Effects of Hypothetical Complexity — single / sequential / swap-and-reverse
 
 **처음 보는 사람은 [`docs/HANDOFF.md`](docs/HANDOFF.md)부터.**
+새 AI 세션은 [`docs/AI_ONBOARDING.md`](docs/AI_ONBOARDING.md)부터 (붙여넣을 시작 프롬프트 포함). 개념·그림 해설은 [`docs/concepts_and_figures.md`](docs/concepts_and_figures.md).
 
 자세한 연구 개요: [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) · 진행 로그: [`docs/progress.md`](docs/progress.md)
 
 ---
 
 ## Repository Structure
+
+> 현재 실험은 셰라프 `hyposcene` 환경에서 `scripts/mi/` 코드로 돌린다 (실행법: [`docs/HANDOFF.md`](docs/HANDOFF.md) 6장). 아래 `src/`·`vlmhyp` 환경 안내는 초기 뼈대로, 지금 실험에는 쓰지 않는다.
 
 ```
 .

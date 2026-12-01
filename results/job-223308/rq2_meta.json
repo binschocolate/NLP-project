@@ -1,0 +1,17 @@
+{
+  "model_class": "Qwen2_5_VLForConditionalGeneration",
+  "n_pairs": 400,
+  "n_skipped": 0,
+  "n_layers": 28,
+  "sets": [
+    "ref_end",
+    "qrest",
+    "post_ref",
+    "last"
+  ],
+  "elapsed_sec": 4606.9,
+  "versions": {
+    "torch": "2.6.0+cu118",
+    "transformers": "4.57.1"
+  }
+}
