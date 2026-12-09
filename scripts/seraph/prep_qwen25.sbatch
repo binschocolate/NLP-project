@@ -7,8 +7,8 @@
 #SBATCH --time=03:00:00
 #SBATCH --output=logs/slurm-%j.out
 # 용도: (1) Qwen3 pilot 148096 오류 분석, (2) Qwen2.5-VL-7B 다운로드
-# 셰라프 위치: /data/hisbulletp/repos/hyposcene/scripts/slurm/prep_qwen25.sbatch
-# 제출: cd /data/hisbulletp/repos/hyposcene && mkdir -p logs && sbatch scripts/slurm/prep_qwen25.sbatch
+# 셰라프 위치: /data/$USER/repos/hyposcene/scripts/slurm/prep_qwen25.sbatch
+# 제출: cd /data/$USER/repos/hyposcene && mkdir -p logs && sbatch scripts/slurm/prep_qwen25.sbatch
 set -uo pipefail
 source /data/$USER/anaconda3/etc/profile.d/conda.sh && conda activate hyposcene
 cd /data/$USER/repos/hyposcene

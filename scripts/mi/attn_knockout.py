@@ -94,7 +94,13 @@ def parse_args():
     ap.add_argument("--limit-items", type=int, default=0)
     ap.add_argument("--device", default="cuda:0")
     ap.add_argument("--seed", type=int, default=0)
-    return ap.parse_args()
+    modes = ap.add_mutually_exclusive_group()
+    modes.add_argument("--report-cohort", action="store_true", help="Use the complete O and changed H/R/V cohorts, with last-token image masks.")
+    modes.add_argument("--failure-recovery", action="store_true", help="Test q, src and matched joint masks on original-color H errors.")
+    args = ap.parse_args()
+    if args.failure_recovery and args.batch < 6:
+        ap.error("Failure recovery compares all six conditions in one forward batch.")
+    return args
 
 
 def token_at(offsets, c):
@@ -157,6 +163,98 @@ def select_items(items, scenes, per_group, seed):
     return sel
 
 
+def report_items(items, limit):
+    groups = defaultdict(list)
+    for row in items:
+        condition = row["condition"]
+        if condition == "O" or (condition in ("H", "R", "V") and row["answer_changes"]):
+            groups[condition].append(dict(row, _group=condition))
+    expected = dict(O=360, H=720, R=720, V=720)
+    if {condition: len(rows) for condition, rows in groups.items()} != expected:
+        raise ValueError("Unexpected counts for the full behavior cohort.")
+    return [row for condition in expected for row in groups[condition][:limit or None]]
+
+
+def failure_items(items, limit):
+    def key(row):
+        return row["scene_id"], row["operation_id"], row["query_position_or_object"]
+
+    controls = {
+        condition: {key(row) for row in items if row["condition"] == condition and row["is_correct"]}
+        for condition in ("R", "V")
+    }
+    eligible = controls["R"] & controls["V"]
+    cases = [dict(row, _group="H_original_color") for row in items
+             if row["condition"] == "H" and row["answer_changes"] and row["parse_status"] == "valid"
+             and row["parsed_answer"] == row["observed_answer"] and key(row) in eligible]
+    if not cases:
+        raise ValueError("No original-color H errors with correct R and V controls.")
+    return sorted(cases, key=lambda row: row["sample_id"])[:limit or None]
+
+
+def failure_masks(q_tokens, src_tokens, background_tokens, seed):
+    candidates = tuple(map(set, (q_tokens, src_tokens, background_tokens)))
+    if any(not tokens for tokens in candidates) or any(
+        left & right for i, left in enumerate(candidates) for right in candidates[i + 1:]
+    ):
+        raise ValueError("q, src and background must be nonempty disjoint image regions.")
+    size = min(map(len, candidates))
+    rng = random.Random(seed)
+    q, src, background = [sorted(rng.sample(sorted(tokens), size)) for tokens in candidates]
+    return {"img_q": q, "img_src": src, "img_background": background,
+            "img_q_src": sorted(q + src), "img_q_background": sorted(q + background)}
+
+
+def recovery_summary(path, seed):
+    from collections import Counter
+
+    samples = defaultdict(dict)
+    with path.open(newline="") as stream:
+        for row in csv.DictReader(stream):
+            samples[row["sample_id"]][row["key_set"]] = row
+    conditions = ("none", "img_q", "img_src", "img_background", "img_q_src", "img_q_background")
+    contrasts = (("img_q", "none"), ("img_q", "img_q_src"),
+                 ("img_q", "img_q_background"), ("img_q_background", "img_q_src"))
+    summary = {"selected": len(samples)}
+    for metric in ("greedy_first", "pred"):
+        rates = defaultdict(Counter)
+        paired = defaultdict(lambda: [0, 0, 0, 0, 0])
+        recovered = Counter()
+        for group in samples.values():
+            if set(group) != set(conditions):
+                raise ValueError("Each recovery item must have all six masks.")
+            baseline = group["none"]
+            if baseline["baseline_matches_pilot"] != "True" or baseline[metric] != baseline["y0"]:
+                continue
+            correct = {key: row[metric] == row["y1"] for key, row in group.items()}
+            for key, row in group.items():
+                label = "correct" if correct[key] else "original" if row[metric] == row["y0"] else "other"
+                rates[key][label] += 1
+            totals = paired[baseline["family_id"]]
+            totals[0] += 1
+            for i, (left, right) in enumerate(contrasts, 1):
+                totals[i] += int(correct[left]) - int(correct[right])
+            if correct["img_q"]:
+                recovered["n"] += 1
+                for key in ("img_q_src", "img_q_background"):
+                    recovered[f"lost_after_{key}"] += not correct[key]
+        results = dict(n=sum(v[0] for v in paired.values()), n_family=len(paired),
+                       counts=dict(rates), q_recovered=dict(recovered), contrasts={})
+        if paired:
+            counts = np.asarray(list(paired.values()))
+            totals = counts.sum(axis=0)
+            rng = np.random.default_rng(seed)
+            boot = counts[rng.integers(len(counts), size=(5000, len(counts)))].sum(axis=1)
+            for i, (left, right) in enumerate(contrasts, 1):
+                results["contrasts"][f"{left}_minus_{right}"] = {
+                    "difference": float(totals[i] / totals[0]),
+                    "family_bootstrap_95_ci": np.quantile(boot[:, i] / boot[:, 0], [.025, .975]).tolist()
+                    if len(counts) >= 5 else None,
+                }
+        summary[metric] = results
+    return summary
+
+
 def main():
     a = parse_args()
     import torch
@@ -170,13 +268,18 @@ def main():
     items = load_jsonl(ld / "items.jsonl")
     inputs = {r["u"]: r for r in load_jsonl(ld / "inputs.jsonl")}
     scenes = {s["scene_id"]: s for s in load_jsonl(a.scenes)}
-    run_cfg = None
-    for p in Path(a.pilot_dir).glob("artifacts/behavior/runs/*/run_config.json"):
-        run_cfg = json.load(open(p))
+    run_id = json.loads((ld / "meta.json").read_text())["run_id"]
+    run_path = Path(a.pilot_dir) / "artifacts/behavior/runs" / run_id / "run_config.json"
+    run_cfg = json.loads(run_path.read_text())
     ds_root = Path(a.pilot_dir) / "artifacts/datasets" / run_cfg["payload"]["dataset_id"]
-    sel = select_items(items, scenes, a.per_group, a.seed)
-    if a.limit_items:
-        sel = sel[:a.limit_items]
+    if a.report_cohort:
+        sel = report_items(items, a.limit_items)
+    elif a.failure_recovery:
+        sel = failure_items(items, a.limit_items)
+    else:
+        sel = select_items(items, scenes, a.per_group, a.seed)
+        if a.limit_items:
+            sel = sel[:a.limit_items]
     print(f"[data] {len(sel)} items: " +
           str({g: sum(r['_group'] == g for r in sel) for g in dict.fromkeys(r['_group'] for r in sel)}), flush=True)
 
@@ -217,10 +320,17 @@ def main():
     if windows[-1][1] != NL:
         windows.append((NL - a.window, NL))
     windows.append((0, NL))
+    if a.failure_recovery:
+        windows = [(0, NL)]
     print(f"[windows] {windows}", flush=True)
 
     fields = ["sample_id", "condition", "group", "scene_id", "operation_id", "query_pos", "y0", "y1",
               "query_span", "key_set", "win_start", "win_end", "n_keys", "delta", "p_y1", "p_y0", "pred"]
+    report_greedy = a.report_cohort or a.failure_recovery
+    if report_greedy:
+        fields += ["gold", "greedy_first", "greedy_first_correct", "baseline_matches_pilot"]
+    if a.failure_recovery:
+        fields.append("family_id")
     fcsv = open(out / "knockout.csv", "w", newline="")
     w = csv.writer(fcsv)
     w.writerow(fields)
@@ -257,7 +367,9 @@ def main():
                                           if x0 <= (kk % gw + .5) * merged_px <= x1
                                           and y0 <= (kk // gw + .5) * merged_px <= y1]
             q = r["query_position_or_object"]
-            if r["condition"] == "V":
+            if r["condition"] == "O":
+                src = q
+            elif r["condition"] == "V" and not a.report_cohort:
                 src = q                                     # 교환된 이미지: 정답 객체가 질문 위치에 있음
             else:
                 pos_of_shape = {o["shape"]: o["position"] for o in scenes[r["scene_id"]]["objects"]}
@@ -275,16 +387,33 @@ def main():
                 qs = base
             qspan = list(range(token_at(offs, qs), T))
             spans = {"last": [T - 1], "qspan": qspan}
+            if a.report_cohort or a.failure_recovery:
+                background = sorted(set(img_idx) - {token for values in region.values() for token in values})
+            if a.failure_recovery:
+                keys = failure_masks(keys["img_q"], keys["img_src"], background, f"{a.seed}:{r['sample_id']}")
+                spans = {"last": [T - 1]}
+            elif a.report_cohort:
+                # Fix the mask size so differing patch grids and boxes do not change the comparison.
+                masks = {"img_q": keys["img_q"], "img_src": keys["img_src"],
+                         "img_other": keys["img_other"], "img_background": background}
+                if r["condition"] == "O":
+                    masks["img_other"] = region[other[0]]
+                size = min(len(values) for values in masks.values() if values)
+                rng = random.Random(f"{a.seed}:{r['sample_id']}")
+                keys = {name: sorted(rng.sample(values, size)) for name, values in masks.items() if values}
+                spans = {"last": [T - 1]}
 
             variants = [("none", "none", (0, 0), [])]
-            for sp in ("last", "qspan"):
+            for sp in spans:
                 for ks, kidx in keys.items():
                     if not kidx:
                         continue
                     for wdw in windows:
                         variants.append((sp, ks, wdw, kidx))
 
-            y0i, y1i = ci[r["observed_answer"]], ci[r["hypothetical_answer"]]
+            y0 = r["observed_answer"]
+            y1 = r["hypothetical_answer"] or r["ground_truth"]
+            y0i, y1i = ci[y0], ci[y1]
             ref = model(**enc.to(a.device), use_cache=False).logits[0, -1].float()     # hook 없는 forward
             causal = torch.ones(T, T, dtype=torch.bool, device=a.device).tril()
             res = []
@@ -321,10 +450,18 @@ def main():
             delta = (cl[:, y1i] - cl[:, y0i]).cpu().numpy()
             py1, py0 = p[:, y1i].cpu().numpy(), p[:, y0i].cpu().numpy()
             pred = cl.argmax(-1).cpu().numpy()
+            greedy = lg.argmax(-1).tolist() if report_greedy else None
+            greedy_colors = dict(zip(cids, COLORS)) if report_greedy else None
             for vi, (sp, ks, (s0, s1), kidx) in enumerate(variants):
-                w.writerow([r["sample_id"], r["condition"], r["_group"], r["scene_id"], r["operation_id"], q,
-                            r["observed_answer"], r["hypothetical_answer"], sp, ks, s0, s1, len(kidx),
-                            f"{delta[vi]:.4f}", f"{py1[vi]:.4f}", f"{py0[vi]:.4f}", COLORS[pred[vi]]])
+                row = [r["sample_id"], r["condition"], r["_group"], r["scene_id"], r["operation_id"], q,
+                       y0, y1, sp, ks, s0, s1, len(kidx), f"{delta[vi]:.4f}",
+                       f"{py1[vi]:.4f}", f"{py0[vi]:.4f}", COLORS[pred[vi]]]
+                if report_greedy:
+                    answer = greedy_colors.get(greedy[vi])
+                    row += [r["ground_truth"], answer, answer == r["ground_truth"], greedy[0] == r["first_token"]]
+                if a.failure_recovery:
+                    row.append(r["family_id"])
+                w.writerow(row)
             if k % 20 == 0 or k == len(sel) - 1:
                 fcsv.flush()
                 print(f"[run] {k + 1}/{len(sel)} {time.time() - t0:.0f}s  vars/item={len(variants)} "
@@ -333,11 +470,15 @@ def main():
     for h in handles:
         h.remove()
     meta = {"model_class": model_class_name(run_cfg), "n_items": len(sel), "windows": windows, "per_group": a.per_group, "n_layers": NL,
+            "report_cohort": a.report_cohort,
             "max_hook_baseline_diff": max_hook_diff, "argmax_mismatch_vs_behavior": n_mismatch,
             "baseline_argmax_flip_bf16": n_base_flip,
             "elapsed_sec": round(time.time() - t0, 1),
             "versions": {"torch": torch.__version__, "transformers": transformers.__version__}}
     json.dump(meta, open(out / "knockout_meta.json", "w"), indent=2)
+    if a.failure_recovery:
+        summary = recovery_summary(out / "knockout.csv", a.seed)
+        (out / "recovery_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(meta, indent=2), flush=True)
 
 

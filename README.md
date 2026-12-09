@@ -1,89 +1,39 @@
 # How Do VLMs Process Hypothetical Changes to Visual Scenes?
 
-자연언어학습 (AI300300, 박준형 교수) 2026 가을 텀프로젝트 — Team 5
+경희대학교 자연언어학습(AI3003) 2026 가을 텀프로젝트 Team 5의 7B·8B 실험 코드와 결과다. 세 도형 중 두 도형의 위치를 바꾸라는 가정 지시가 주어지면, 모델이 어느 위치의 시각 정보를 읽어서 답하는지 분석했다.
 
-이미지는 원본 그대로 두고 **변화를 언어로만** 줬을 때("도넛과 커피 위치를 바꿨다고 상상해봐. 왼쪽엔 뭐가 있어?"),
-VLM이 내부에서 이를 어떻게 계산하는지 Mechanistic Interpretability로 분석한다.
+## 최종 보고서와 실험 파일
 
-- **RQ1** Computation of Hypothetical Changes — modified-scene representation vs. question transformation
-- **RQ2** Selection of the Reference Scene — 관측(원본) vs 가설 정보 선택
-- **RQ3** Effects of Hypothetical Complexity — single / sequential / swap-and-reverse
+| 보고서 | 실험 | 코드 | 저장된 결과 |
+| --- | --- | --- | --- |
+| §4 | 단일 교환 행동 평가 | [logit_lens.py](scripts/mi/logit_lens.py)에서 pilot 입력·응답 수집 | [7B](results/lens-full), [8B](results/job-220869) |
+| §5.1.1, 그림 3 | 같은 이미지 내 지시문 activation patching | [act_patching.py](scripts/mi/act_patching.py) | [7B](results/job-220724), [7B·8B 비교](results/job-220871) |
+| §5.1.1–5.1.2 | 서로 다른 이미지 사이 질문 패치와 질문 직전 시각 K/V 교체 | [rq1_steps56.py](scripts/mi/rq1_steps56.py), [Slurm](scripts/mi/rq1_steps56.sbatch) | 7B [Step 5](results/job-226889) · [Step 6](results/job-226890), 8B [Step 5](results/job-226891) · [Step 6](results/job-226892) |
+| §5.2 | 7B 정답 색 linear probing | [probe_hidden.py](scripts/mi/probe_hidden.py) | [job-220466](results/job-220466) |
+| §5.2, 표 4 | 7B·8B 오답 문항의 단일·이중 영역 차단 | [attn_knockout.py](scripts/mi/attn_knockout.py), [Slurm](scripts/mi/rq1_failure_recovery.sbatch) | 원본 실행 결과는 서버 작업 `226962` |
+| §5.2 | H↔R 참조 구간 activation patching | [rq2_patching.py](scripts/mi/rq2_patching.py), [analyze_rq2.py](scripts/mi/analyze_rq2.py) | [7B](results/job-223308), [8B](results/job-223309) |
+| §5.3, 표 5 | 단일·연속·되돌리기 교환 행동 평가 | [rq3_behavior.py](scripts/mi/rq3_behavior.py), [Slurm](scripts/mi/rq3_behavior.sbatch) | [7B](results/job-226100), [8B](results/job-226101) |
+| §5.3 | 8B의 두 교환 순서 비교 | [rq3_order.py](scripts/mi/rq3_order.py), [Slurm](scripts/mi/rq3_behavior.sbatch) | [job-226218](results/job-226218) |
 
-**처음 보는 사람은 [`docs/HANDOFF.md`](docs/HANDOFF.md)부터.**
-새 AI 세션은 [`docs/AI_ONBOARDING.md`](docs/AI_ONBOARDING.md)부터 (붙여넣을 시작 프롬프트 포함). 개념·그림 해설은 [`docs/concepts_and_figures.md`](docs/concepts_and_figures.md).
+보고서의 32B 실험은 팀원 작업본에서 관리한다.
 
-자세한 연구 개요: [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) · 진행 로그: [`docs/progress.md`](docs/progress.md)
+## 결과 확인
 
----
+각 신규 작업 폴더의 `summary.json`에 결과 집계가 있다. 폴더 이름의 숫자는 Seraph 작업 번호이며, `job_exit_code.txt`로 작업 종료 상태를 확인할 수 있다. 문항별 입력과 응답은 해당 번호의 원본 작업 결과에 있다.
 
-## Repository Structure
+## Seraph에서 재실행
 
-> 현재 실험은 셰라프 `hyposcene` 환경에서 `scripts/mi/` 코드로 돌린다 (실행법: [`docs/HANDOFF.md`](docs/HANDOFF.md) 6장). 아래 `src/`·`vlmhyp` 환경 안내는 초기 뼈대로, 지금 실험에는 쓰지 않는다.
+기존 `hyposcene` 환경과 로컬에 준비한 Qwen 모델이 필요하다. 서버의 7B `pilot-220358`과 8B `pilot-148096`을 사용한다. 모델 및 확인용 lens 작업 경로는 각 Slurm 파일에 정의되어 있다.
 
-```
-.
-├── configs/            # 실험 설정 (yaml)
-├── docs/               # 연구 개요, 진행 로그
-├── scripts/            # Seraph(Slurm) 실행 스크립트, 환경 설정
-├── src/
-│   ├── data/           # synthetic scene + QA 생성
-│   ├── eval/           # behavior 평가 (O / V / H / R)
-│   └── analysis/       # probing, activation patching, ablation
-├── results/            # 작은 결과물만 커밋 (csv, json, figure)
-├── logs/               # slurm 로그 (커밋 안 함)
-├── notebooks/          # 탐색용 노트북
-└── paper/              # ICLR LaTeX 최종 보고서
-```
+서버의 `/data/$USER/repos/hyposcene`에 `scripts/mi/`를 복사하고 사용자 환경에서 제출한다. 아래 명령은 GPU와 모델이 준비된 환경에서 소수 문항으로 확인하는 예시다.
 
----
-
-## Seraph GPU 서버 사용 (moana)
-
-> master 노드에서는 **git clone/pull과 srun/sbatch 제출만**. python 실행, AI 에이전트, 재귀 탐색 금지.
-
-### 1. Clone (master 노드)
 ```bash
-cd /data/$USER
-git clone https://github.com/binschocolate/NLP-project.git
-cd NLP-project
-```
-private 레포라 GitHub PAT 또는 SSH key가 필요하다.
-
-### 2. 환경 설치 (GPU 노드에서 1회)
-```bash
-bash scripts/srun_debug.sh            # GPU 노드 대화형 세션 (-w 노드 지정: bash scripts/srun_debug.sh moana-y4)
-bash scripts/setup_env.sh             # conda env 생성 + torch/requirements 설치
-```
-PyTorch는 GPU를 할당받은 상태에서 설치해야 GPU 버전이 깔린다.
-
-### 3. 실행
-```bash
-# 디버깅 / 짧은 실행 (srun 세션 안에서)
-source scripts/env.sh
-conda activate vlmhyp
-python -m src.data.generate_scenes --config configs/default.yaml
-
-# 긴 실행 (master에서 env activate 후 제출)
-conda activate vlmhyp
-sbatch scripts/sbatch_template.sh
+cd "/data/$USER/repos/hyposcene"
+mkdir -p logs
+sbatch scripts/mi/rq1_steps56.sbatch qwen25 step5 smoke
+sbatch scripts/mi/rq1_steps56.sbatch qwen3 step6 smoke
+sbatch scripts/mi/rq3_behavior.sbatch qwen25 smoke
+sbatch scripts/mi/rq3_behavior.sbatch qwen3 smoke order
 ```
 
-### 저장 위치 규칙
-| 무엇 | 어디 | git |
-|---|---|---|
-| 코드, config | `/data/$USER/NLP-project` (NAS) | ✅ |
-| 생성 이미지, QA, activation 캐시 | `/local_datasets/$USER/vlm-hyp/` (GPU 노드 로컬) | ❌ |
-| HF 모델 캐시 | `$HF_HOME` (`scripts/env.sh`에서 설정) | ❌ |
-| 요약 결과 (csv/json/figure) | `results/` | ✅ |
-
-- NAS에 생성 이미지를 직접 쓰거나 dataloader 경로로 지정하지 않는다.
-- 보관이 필요한 대용량 결과는 tar 한 파일로 묶어서 NAS로 옮긴다.
-- `/local_datasets`는 노드마다 따로라, 다른 노드에서 돌리면 데이터를 다시 생성한다 (synthetic이라 몇 초).
-
----
-
-## Experiment Log 규칙
-결과를 `docs/progress.md`에 기록할 때 **날짜 · commit hash · config · 노드**를 같이 적는다.
-```bash
-git rev-parse --short HEAD
-```
+출력은 `/data/$USER/results/hyposcene/job-<작업번호>/`에 저장된다.

@@ -1,9 +1,9 @@
 {
-  "model_path": "/local_datasets/hisbulletp/lens-220464-N60vz5/model",
+  "model_path": "/local_datasets/USER/lens-220464-N60vz5/model",
   "run_id": "qwen25-new-pilot-6cc66aa15c",
   "eval_id": "ev-898dfc6b0f",
   "manifest_id": "mf-61a7ca72df42",
-  "dataset_root": "/local_datasets/hisbulletp/lens-220464-N60vz5/pilot/artifacts/datasets/ds-01fb8313c79a",
+  "dataset_root": "/local_datasets/USER/lens-220464-N60vz5/pilot/artifacts/datasets/ds-01fb8313c79a",
   "conditions": "O,V,H,R",
   "limit": 0,
   "n_items": 3600,

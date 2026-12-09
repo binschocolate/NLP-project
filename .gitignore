@@ -8,7 +8,25 @@ venv/
 
 # Secrets
 .env
+.env.*
+!.env.example
 *.key
+*.pem
+/.private/
+
+# Local notes, paper drafts and artifacts containing personal information
+/docs/AI_ONBOARDING.md
+/docs/HANDOFF.md
+/docs/PROJECT_STATUS.md
+/docs/plan_logit_lens.md
+/docs/progress.md
+/docs/seraph_handoff_summary.md
+/paper/*
+!/paper/.gitkeep
+/pilot-220358.tgz
+/pilot-220358-shareable.tgz
+/results/job-220466/probe.log
+/sync_seraph.sh
 
 # Data / outputs (생성물은 /local_datasets에 저장, git에 올리지 않음)
 /data/
@@ -26,6 +44,20 @@ venv/
 *.tar
 *.tar.gz
 *.zip
+
+# Preliminary results and raw run data kept locally
+/results/job-220680/
+/results/job-222883/
+/results/job-220869/lens_7b_vs_8b.png
+/results/lens-full/analysis/
+/scripts/mi/analyze_knockout.py
+/scripts/mi/analyze_lens.py
+/scripts/mi/knockout_qwen25.sbatch
+/scripts/mi/knockout_qwen3.sbatch
+/results/job-226*/manifest.jsonl
+/results/job-226*/predictions.csv
+/results/job-226*/predictions.jsonl
+/results/job-226*/mi_candidates.jsonl
 
 # Logs
 logs/*
