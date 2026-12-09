@@ -10,7 +10,7 @@
 | §5.1.1, 그림 3 | 같은 이미지 내 지시문 activation patching | [act_patching.py](scripts/mi/act_patching.py) | [7B](results/job-220724), [7B·8B 비교](results/job-220871) |
 | §5.1.1–5.1.2 | 서로 다른 이미지 사이 질문 패치와 질문 직전 시각 K/V 교체 | [rq1_steps56.py](scripts/mi/rq1_steps56.py), [Slurm](scripts/mi/rq1_steps56.sbatch) | 7B [Step 5](results/job-226889) · [Step 6](results/job-226890), 8B [Step 5](results/job-226891) · [Step 6](results/job-226892) |
 | §5.2 | 7B 정답 색 linear probing | [probe_hidden.py](scripts/mi/probe_hidden.py) | [job-220466](results/job-220466) |
-| §5.2, 표 4 | 7B·8B 오답 문항의 단일·이중 영역 차단 | [attn_knockout.py](scripts/mi/attn_knockout.py), [Slurm](scripts/mi/rq1_failure_recovery.sbatch) | 원본 실행 결과는 서버 작업 `226962` |
+| §5.2, 표 4 | 7B·8B 오답 문항의 단일·이중 영역 차단 | [attn_knockout.py](scripts/mi/attn_knockout.py), [Slurm](scripts/mi/rq1_failure_recovery.sbatch) | `226962` · 7B [문항별 CSV](results/job-226962/qwen25/knockout.csv), [집계 JSON](results/job-226962/qwen25/recovery_summary.json) · 8B [문항별 CSV](results/job-226962/qwen3/knockout.csv), [집계 JSON](results/job-226962/qwen3/recovery_summary.json) |
 | §5.2 | H↔R 참조 구간 activation patching | [rq2_patching.py](scripts/mi/rq2_patching.py), [analyze_rq2.py](scripts/mi/analyze_rq2.py) | [7B](results/job-223308), [8B](results/job-223309) |
 | §5.3, 표 5 | 단일·연속·되돌리기 교환 행동 평가 | [rq3_behavior.py](scripts/mi/rq3_behavior.py), [Slurm](scripts/mi/rq3_behavior.sbatch) | [7B](results/job-226100), [8B](results/job-226101) |
 | §5.3 | 8B의 두 교환 순서 비교 | [rq3_order.py](scripts/mi/rq3_order.py), [Slurm](scripts/mi/rq3_behavior.sbatch) | [job-226218](results/job-226218) |
@@ -19,7 +19,7 @@
 
 ## 결과 확인
 
-각 신규 작업 폴더의 `summary.json`에 결과 집계가 있다. 폴더 이름의 숫자는 Seraph 작업 번호이며, `job_exit_code.txt`로 작업 종료 상태를 확인할 수 있다. 문항별 입력과 응답은 해당 번호의 원본 작업 결과에 있다.
+작업별 결과 집계는 `summary.json` 또는 `recovery_summary.json`에 있다. 폴더 이름의 숫자는 Seraph 작업 번호다. `job_exit_code.txt`가 있는 작업은 파일에서 종료 상태를 확인할 수 있다. 작업 `226962`의 문항별 결과는 각 모델 폴더의 `knockout.csv`에 있다.
 
 ## Seraph에서 재실행
 
